@@ -1,0 +1,100 @@
+---
+title: "Manhattan Plot Tutorial"
+author: Hallie Arno
+format: gfm
+editor: source
+message: false
+warning: false
+---
+
+This is the my first crack at documeting these manhattan plot functions. Hopefully they might be useful to others as well. If you run into any errors or have suggestions for improvement please let me know! It would be great to eventually turn these into an R package or something more shareable. 
+
+The code can be loaded using source() :
+```{r}
+library(tidyverse)
+source("manhattanPlots.R")
+
+```
+
+First, I will make an example dataset using PLINK. For this example, let's look at a genome wide association scan for CTMax in brown trout. The PLINK command looks like this: 
+
+plink2: *specify plink 1 or 2 (the versions are fairly different)* \
+--allow-extra-chr: *necessary for non-human data (23 chroms)* \
+--chr-set 40: *specify number of chroms (this would be 29 for Atlantic salmon)* \
+--bfile: *location of your bed/bim/fam files, do not add a file extension* \
+--glm allow-no-covars: *standard GWAS command* \
+--pheno: *phenotype file, set up as FID, IID, Phenotype, Covariates* \
+--pheno-name: *Which covariate to use as the phenotype if multiple in file* \
+--pfilter: *Only keeps SNPs below this p value, I set this to keep file sizes manageable* \
+--out: *output file location and name*. 
+
+```{r}
+#| message: true
+
+system("/opt/miniconda3/bin/plink2 --allow-extra-chr --chr-set 40 --bfile ManhattanPlotsFiles/data/troutCtMax --glm allow-no-covars --pheno ManhattanPlotsFiles/data/troutCtMaxPheno.tsv --pheno-name Temp_C --pfilter 0.001 --out ManhattanPlotsFiles/data/troutCTMax", intern = TRUE)
+
+```
+
+Then read in the output from plink:
+```{r}
+gwas <- fread("ManhattanPlotsFiles/data/troutCTMax.Temp_C.glm.linear")
+head(gwas)
+```
+
+plink file outputs are explained in more depth [here](https://www.cog-genomics.org/plink/2.0/output). 
+
+### Prepare Data
+
+The first step for the manhattan plot is to use the prepData() function. This function calculates the cumulative sum of base pairs for every chromosome so that they appear in order. The function requires the dataframe, the column used for chromosome, and the column used for position. It returns the dataframe with a new column, BP (base pair). 
+```{r}
+preppedGWAS <- prepData(df = gwas, chrom = "#CHROM", POS = "POS")
+head(preppedGWAS)
+```
+
+### Making Plots
+
+Once the data has been prepped, we can use the makeMP() function. This requires the dataframe and the Y-axis name. For now, we can plot BETA, the effect size: 
+```{r}
+makeMP(preppedGWAS, y = "BETA")
+```
+
+We can easily plot p-values, but need to make a calculated column first to take the negative log. One easy way to do this is by using a pipe. Note that this does not store the plot or calculated column as an object. 
+
+```{r}
+preppedGWAS %>% #Our original dataframe
+  mutate(`-log(P)` = -log(P))  %>%  #The pipe means the first argument in the new function (dataframe) will be the previous object (preppedGWAS)
+  makeMP(y = "-log(P)", chrom = "chrom") #Again, the first argument (df) is getting piped in
+
+```
+### Customizing Plots
+
+Let's say we want to highlight all of the points that contribute highly negatively to CTMax (where effect size, BETA, is highly negative). One way we can do that is by making the negative BETA values their own dataset and plotting them on top of the rest of the points. I chose -0.5 as the cutoff, somewhat arbitrarily. 
+```{r}
+# Use filter to get negative BETA values
+
+negativeSNPs <- preppedGWAS %>% 
+  filter(BETA < -0.5) %>% 
+  mutate(`-log(P)` = -log(P))
+
+
+```
+
+Then we can make the same plot as above, but add a geom_point() layer using the negative SNPs dataframe we just made. Because we don't actually want the colours to switch, we can just set a colour argument inside geom_point(). We can also add labels using the usual ggplot syntax:
+```{r}
+preppedGWAS_pvals <- preppedGWAS %>% 
+  mutate(`-log(P)` = -log(P)) 
+  
+makeMP(preppedGWAS_pvals, y = "-log(P)") +
+  geom_point(data = negativeSNPs, aes(x = BP, y = `-log(P)`), colour = "firebrick", size = 2.1) + 
+  labs(x = "Chromosome", title = "CTMax SNPs")
+
+```
+
+
+Colours can be changed to make the red points stand out more, and a horizontal significance line added: 
+```{r}
+makeMP(preppedGWAS_pvals, y = "-log(P)", chromColours = c("lightskyblue", "gray80")) +
+  geom_point(data = negativeSNPs, aes(x = BP, y = `-log(P)`), colour = "firebrick", size = 2.1) + 
+  geom_hline(yintercept = -log(0.000001), colour = "navy")
+```
+A similar workflow could be used to highlight genes, including adding geom_text() or geom_label() elements. 

@@ -1,0 +1,27 @@
+PLINK v2.00a5.10 64-bit (5 Jan 2024)
+Options in effect:
+  --allow-extra-chr
+  --bfile ManhattanPlotsFiles/data/troutCtMax
+  --chr-set 40
+  --glm allow-no-covars
+  --out ManhattanPlotsFiles/data/troutCTMax
+  --pfilter 0.001
+  --pheno ManhattanPlotsFiles/data/troutCtMaxPheno.tsv
+  --pheno-name Temp_C
+
+Hostname: MacBookPro
+Working directory: /Users/hallie/Desktop/Projects/LabFunctionsTutorials
+Start time: Fri May  8 16:50:52 2026
+
+Random number seed: 1778268052
+65536 MiB RAM detected; reserving 32768 MiB for main workspace.
+Using up to 16 threads (change this with --threads).
+104 samples (0 females, 0 males, 104 ambiguous; 104 founders) loaded from
+ManhattanPlotsFiles/data/troutCtMax.fam.
+9469032 variants loaded from ManhattanPlotsFiles/data/troutCtMax.bim.
+1 quantitative phenotype loaded (103 values).
+Calculating allele frequencies... done.
+--glm linear regression on phenotype 'Temp_C': done.
+Results written to ManhattanPlotsFiles/data/troutCTMax.Temp_C.glm.linear .
+
+End time: Fri May  8 16:50:55 2026
